@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Corat-Coret — Papan Gambar &amp; Sketsa Online Gratis</title>
+<meta name="description" content="Corat-Coret adalah papan gambar mini dan kanvas sketsa online gratis langsung dari browser. Mendukung kuas, spidol membaur, mode pelangi, stylus, dan simpan ke PNG.">
+<meta name="keywords" content="corat-coret, papan gambar online, aplikasi menggambar web, sketsa online, kanvas gambar gratis">
+<meta name="robots" content="index, follow">
+
+<!-- Tampilan pratinjau saat link dibagikan di WhatsApp/Media Sosial -->
+<meta property="og:title" content="Corat-Coret — Papan Gambar Online">
+<meta property="og:description" content="Papan gambar mini interaktif di browser. Goreskan ide dengan kuas, spidol membaur, dan warna pelangi.">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gochi+Hand&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#faf8f2; --ink:#23252f; --dock:#262936; --dock2:#323648;
+    --txt:#f4f1e8; --mut:#a9adbf; --accent:#ff4d3d;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{position:fixed;inset:0;overflow:hidden;overscroll-behavior:none}
+  body{
+    font-family:'Nunito',system-ui,sans-serif; color:var(--ink);
+    background:var(--paper);
+    background-image:radial-gradient(#ddd5c3 1.2px, transparent 1.3px);
+    background-size:22px 22px;
+    touch-action:none; user-select:none;-webkit-user-select:none;
+  }
+
+  /* ===== Kanvas ===== */
+  #board{position:absolute;inset:0;display:block;touch-action:none;cursor:none}
+
+  .vignette{position:fixed;inset:0;pointer-events:none;z-index:1;
+    background:radial-gradient(120% 120% at 50% 42%, transparent 62%, rgba(35,37,47,.10));}
+
+  /* ===== Judul ===== */
+  .brand{position:fixed;top:14px;left:20px;z-index:10;pointer-events:none;
+    animation:fadeDown .6s .1s cubic-bezier(.34,1.56,.64,1) backwards}
+  .brand h1{font-family:'Gochi Hand',cursive;font-weight:400;font-size:36px;line-height:1;
+    letter-spacing:.5px;color:var(--ink)}
+  .squiggle{display:block;width:190px;margin-top:2px;color:var(--accent);transition:color .35s}
+  .squiggle path{stroke-dasharray:260;stroke-dashoffset:260;animation:draw 1.1s .4s ease forwards}
+  @keyframes draw{to{stroke-dashoffset:0}}
+  .brand .tag{font-size:12px;font-weight:700;color:#8b8fa3;letter-spacing:.6px;margin-top:4px}
+
+  /* ===== Tombol atas (undo/redo/simpan/hapus) ===== */
+  .top-actions{position:fixed;top:16px;right:16px;z-index:10;display:flex;gap:8px;
+    animation:fadeDown .6s .2s cubic-bezier(.34,1.56,.64,1) backwards}
+  .act{min-width:46px;height:46px;padding:0 12px;display:flex;align-items:center;justify-content:center;gap:6px;
+    background:var(--ink);color:var(--txt);border:none;border-radius:14px;cursor:pointer;
+    font:700 14px 'Nunito';box-shadow:0 6px 16px rgba(35,37,47,.28);
+    transition:transform .15s,box-shadow .15s,background .2s}
+  .act:hover{transform:translateY(-2px);box-shadow:0 10px 20px rgba(35,37,47,.32)}
+  .act:active{transform:scale(.93)}
+  .act:disabled{opacity:.32;pointer-events:none}
+  .act svg{width:21px;height:21px}
+  .act.armed{background:var(--accent);animation:pulse .5s ease infinite alternate}
+  @keyframes pulse{to{transform:scale(1.06)}}
+
+  /* ===== Dock peralatan ===== */
+  .dock{position:fixed;left:16px;top:50%;z-index:10;width:264px;
+    transform:translateY(-50%);
+    background:var(--dock);color:var(--txt);border-radius:22px;padding:16px;
+    border-top:1px solid rgba(255,255,255,.09);
+    box-shadow:0 24px 50px rgba(30,32,44,.38), 0 3px 8px rgba(30,32,44,.2);
+    display:flex;flex-direction:column;gap:14px;
+    animation:dockIn .7s cubic-bezier(.34,1.56,.64,1) backwards;
+    transition:transform .45s cubic-bezier(.55,0,.3,1),opacity .35s}
+  @keyframes dockIn{from{transform:translate(-130%,-50%);opacity:0}to{transform:translateY(-50%);opacity:1}}
+  .dock.hidden{transform:translate(-130%,-50%);opacity:0;pointer-events:none}
+
+  .dock-head{display:flex;align-items:center;justify-content:space-between}
+  .dock-title{font-family:'Gochi Hand',cursive;font-size:21px;color:#fff}
+  .dock-hide{width:32px;height:32px;border:none;border-radius:9px;background:var(--dock2);color:var(--mut);
+    cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background .2s,transform .15s}
+  .dock-hide:hover{background:#3c4157;transform:translateX(-2px)}
+  .dock-hide svg{width:17px;height:17px}
+
+  .sec-label{font-size:10px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--mut);margin-bottom:7px}
+
+  .tools{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tool{height:62px;border:none;border-radius:14px;background:var(--dock2);color:var(--txt);cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    font:800 11px 'Nunito';letter-spacing:.3px;
+    transition:background .2s,transform .15s,box-shadow .2s}
+  .tool svg{width:24px;height:24px;transition:transform .2s}
+  .tool:hover{transform:translateY(-2px)} .tool:hover svg{transform:rotate(-7deg)}
+  .tool:active{transform:scale(.92)}
+  .tool.on{background:color-mix(in srgb,var(--accent) 26%, var(--dock2));
+    box-shadow:inset 0 0 0 2px var(--accent);color:#fff}
+
+  .size-box{display:flex;align-items:center;gap:10px}
+  input[type=range]{flex:1;appearance:none;-webkit-appearance:none;height:8px;border-radius:99px;
+    background:linear-gradient(90deg,var(--accent) 17%,#3a3e52 17%);outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:26px;height:26px;border-radius:50%;
+    background:#fff;border:3px solid var(--accent);box-shadow:0 3px 8px rgba(0,0,0,.35);transition:transform .15s}
+  input[type=range]::-webkit-slider-thumb:active{transform:scale(1.2)}
+  input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid var(--accent)}
+  .size-dot-wrap{width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;
+    background:var(--dock2);border-radius:11px}
+  #sizeDot{border-radius:50%;background:var(--ink);transition:width .12s,height .12s,background .25s}
+
+  .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+  .chip{width:40px;height:40px;border-radius:50%;border:2px solid rgba(255,255,255,.14);cursor:pointer;
+    background:var(--c);position:relative;padding:0;
+    transition:transform .18s cubic-bezier(.34,1.56,.64,1),box-shadow .18s;
+    animation:pop .4s cubic-bezier(.34,1.56,.64,1) backwards}
+  .swatches .chip:nth-child(1){animation-delay:.25s}.swatches .chip:nth-child(2){animation-delay:.29s}
+  .swatches .chip:nth-child(3){animation-delay:.33s}.swatches .chip:nth-child(4){animation-delay:.37s}
+  .swatches .chip:nth-child(5){animation-delay:.41s}.swatches .chip:nth-child(6){animation-delay:.45s}
+  .swatches .chip:nth-child(7){animation-delay:.49s}.swatches .chip:nth-child(8){animation-delay:.53s}
+  .swatches .chip:nth-child(9){animation-delay:.57s}.swatches .chip:nth-child(10){animation-delay:.61s}
+  .swatches .chip:nth-child(11){animation-delay:.65s}.swatches .chip:nth-child(12){animation-delay:.69s}
+  .swatches .chip:nth-child(13){animation-delay:.73s}.swatches .chip:nth-child(14){animation-delay:.77s}
+  .swatches .chip:nth-child(15){animation-delay:.81s}
+  @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+  .chip:hover{transform:scale(1.14)}
+  .chip:active{transform:scale(.9)}
+  .chip.sel{transform:scale(1.1);box-shadow:0 0 0 3px var(--dock),0 0 0 5.5px var(--c,#fff)}
+  .chip.sel::after{content:'✓';position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    font:800 16px 'Nunito';color:var(--ink);text-shadow:0 0 4px #fff,0 0 4px #fff}
+  .chip.rainbow{--c:#ff5fa2;background:conic-gradient(#ff4d3d,#ffc61a,#35b55c,#2e9bff,#7a3ff2,#ff4d3d);
+    animation:pop .4s cubic-bezier(.34,1.56,.64,1) backwards,spinHue 7s linear infinite}
+  @keyframes spinHue{to{filter:hue-rotate(360deg)}}
+  .chip.custom{--c:#fff;background:conic-gradient(#ff4d3d,#ffc61a,#35b55c,#2e9bff,#7a3ff2,#ff4d3d);
+    display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .chip.custom input{position:absolute;inset:-8px;width:60px;height:60px;opacity:0;cursor:pointer}
+  #customDot{width:22px;height:22px;border-radius:50%;background:#ff4d3d;border:2.5px solid #fff;pointer-events:none}
+  .chip.custom.sel{box-shadow:0 0 0 3px var(--dock),0 0 0 5.5px #fff}
+
+  .hint{font-size:12px;font-weight:600;color:var(--mut);min-height:16px;transition:color .3s}
+
+  /* ===== FAB buka dock ===== */
+  .fab{position:fixed;left:16px;bottom:16px;z-index:10;width:58px;height:58px;border-radius:50%;border:none;
+    background:var(--ink);color:var(--txt);cursor:pointer;display:flex;align-items:center;justify-content:center;
+    box-shadow:0 10px 24px rgba(30,32,44,.4);transform:scale(0);transition:transform .35s cubic-bezier(.34,1.56,.64,1);
+    animation:float 3s ease-in-out infinite}
+  .fab.show{transform:scale(1)}
+  .fab:active{transform:scale(.88)}
+  .fab svg{width:27px;height:27px}
+  @keyframes float{0%,100%{margin-bottom:0}50%{margin-bottom:6px}}
+
+  /* ===== Sambutan ===== */
+  .welcome{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;pointer-events:none;text-align:center;padding:20px;
+    animation:float 3.5s ease-in-out infinite;transition:opacity .5s,transform .5s}
+  .welcome.gone{opacity:0;transform:scale(.94);visibility:hidden}
+  .welcome h2{font-family:'Gochi Hand',cursive;font-weight:400;font-size:clamp(34px,6.5vw,58px);color:var(--ink)}
+  .welcome p{font:700 15px 'Nunito';color:#6d7186;background:#fff;border:2px dashed #d6cdb6;
+    padding:8px 18px;border-radius:99px;box-shadow:0 4px 12px rgba(35,37,47,.08)}
+
+  /* ===== Kursor cincin (mouse/stylus) ===== */
+  #ring{position:fixed;left:0;top:0;z-index:3;pointer-events:none;border:2px solid var(--ink);border-radius:50%;
+    opacity:0;transition:opacity .2s;mix-blend-mode:multiply}
+
+  /* ===== Toast ===== */
+  #toast{position:fixed;top:80px;left:50%;transform:translate(-50%,-16px);z-index:20;opacity:0;pointer-events:none;
+    background:var(--ink);color:var(--txt);font:700 14px 'Nunito';padding:10px 22px;border-radius:99px;
+    box-shadow:0 10px 24px rgba(30,32,44,.35);transition:opacity .3s,transform .3s}
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* ===== Pintasan keyboard ===== */
+  .kbd-hint{position:fixed;right:16px;bottom:14px;z-index:5;display:flex;gap:12px;
+    font:600 11.5px 'Nunito';color:#8b8fa3}
+  .kbd-hint span{display:flex;align-items:center;gap:5px}
+  kbd{background:#fff;border:1px solid #d9d2c0;border-bottom-width:2.5px;border-radius:6px;
+    padding:2px 6px;font:700 10.5px 'Nunito';color:var(--ink)}
+
+  @keyframes fadeDown{from{opacity:0;transform:translateY(-14px)}to{opacity:1;transform:none}}
+
+  /* ===== Layar kecil (HP/tablet) ===== */
+  @media (max-width:760px){
+    .dock{left:10px;right:10px;top:auto;bottom:10px;width:auto;transform:none;gap:11px;padding:13px 14px;
+      animation:dockInM .7s cubic-bezier(.34,1.56,.64,1) backwards}
+    @keyframes dockInM{from{transform:translateY(130%);opacity:0}to{transform:none;opacity:1}}
+    .dock.hidden{transform:translateY(130%);opacity:0}
+    .brand h1{font-size:29px}.squiggle{width:150px}
+    .kbd-hint{display:none}
+    .act{min-width:44px;height:44px}
+    .fab{left:auto;right:14px;bottom:14px}
+    #toast{top:70px}
+  }
+  @media (hover:none){ #board{cursor:default} }
+  :focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<canvas id="board"></canvas>
+<div class="vignette"></div>
+
+<header class="brand">
+  <h1>Corat‑Coret</h1>
+  <svg class="squiggle" viewBox="0 0 220 14" fill="none">
+    <path d="M4 9c22-7 32 7 54 1s32 6 54 0 32 6 54 0 30 4 52-2" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+  </svg>
+  <p class="tag">papan gambar mini • warna bisa membaur</p>
+</header>
+
+<div class="top-actions">
+  <button class="act" id="undoBtn" title="Batalkan (Ctrl+Z)" aria-label="Batalkan" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5 3 10l5 5"/><path d="M3 10h11a6 6 0 0 1 6 6v1"/></svg>
+  </button>
+  <button class="act" id="redoBtn" title="Ulangi (Ctrl+Y)" aria-label="Ulangi" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 5 5 5-5 5"/><path d="M21 10H10a6 6 0 0 0-6 6v1"/></svg>
+  </button>
+  <button class="act" id="saveBtn" title="Simpan PNG (Ctrl+S)" aria-label="Simpan gambar">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5"/><path d="M4 19h16"/></svg>
+  </button>
+  <button class="act" id="clearBtn" title="Bersihkan kanvas" aria-label="Bersihkan kanvas">
+    <svg id="clearIco" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13"/></svg>
+    <span id="clearLbl" style="display:none">Yakin?</span>
+  </button>
+</div>
+
+<aside class="dock" id="dock" aria-label="Peralatan gambar">
+  <div class="dock-head">
+    <span class="dock-title">Peralatan ✎</span>
+    <button class="dock-hide" id="dockHide" title="Sembunyikan panel" aria-label="Sembunyikan panel">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m14 6-6 6 6 6"/></svg>
+    </button>
+  </div>
+
+  <div>
+    <div class="sec-label">Alat</div>
+    <div class="tools">
+      <button class="tool on" data-tool="brush" aria-pressed="true" title="Kuas (B)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 19.5c2.8 0 4-1.2 4-3L17 8a2.2 2.2 0 0 0-3.1-3.1L5.5 13.4c-1.6.4-1 3.4-1 6.1Z"/><path d="m13 6.5 3.5 3.5"/></svg>
+        Kuas
+      </button>
+      <button class="tool" data-tool="marker" aria-pressed="false" title="Spidol — warna membaur (M)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6.5 15.5 7.5-10 3.6 2.7-7.5 10H6.5v-2.7Z"/><path d="M4 20.5h16"/></svg>
+        Spidol
+      </button>
+      <button class="tool" data-tool="eraser" aria-pressed="false" title="Penghapus (E)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 4 4.5 4.5L11.5 17H7l-2.5-2.5L13 6a3.5 3.5 0 0 1 2.5-2Z"/><path d="M5 20.5h14"/></svg>
+        Hapus
+      </button>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-label">Ukuran</div>
+    <div class="size-box">
+      <input type="range" id="size" min="2" max="60" value="12" aria-label="Ukuran kuas">
+      <span class="size-dot-wrap"><span id="sizeDot"></span></span>
+    </div>
+  </div>
+
+  <div>
+    <div class="sec-label">Warna</div>
+    <div class="swatches" id="swatches">
+      <button class="chip" data-c="#23252f" style="--c:#23252f" title="Hitam tinta" aria-label="Hitam"></button>
+      <button class="chip" data-c="#ff4d3d" style="--c:#ff4d3d" title="Merah" aria-label="Merah"></button>
+      <button class="chip" data-c="#ff8a1e" style="--c:#ff8a1e" title="Oranye" aria-label="Oranye"></button>
+      <button class="chip" data-c="#ffc61a" style="--c:#ffc61a" title="Kuning" aria-label="Kuning"></button>
+      <button class="chip" data-c="#ffd9b3" style="--c:#ffd9b3" title="Krem" aria-label="Krem"></button>
+      <button class="chip" data-c="#35b55c" style="--c:#35b55c" title="Hijau" aria-label="Hijau"></button>
+      <button class="chip" data-c="#19b6a4" style="--c:#19b6a4" title="Teal" aria-label="Teal"></button>
+      <button class="chip" data-c="#2e9bff" style="--c:#2e9bff" title="Biru langit" aria-label="Biru langit"></button>
+      <button class="chip" data-c="#2f5df3" style="--c:#2f5df3" title="Biru royal" aria-label="Biru royal"></button>
+      <button class="chip" data-c="#7a3ff2" style="--c:#7a3ff2" title="Ungu" aria-label="Ungu"></button>
+      <button class="chip" data-c="#d64bb8" style="--c:#d64bb8" title="Magenta" aria-label="Magenta"></button>
+      <button class="chip" data-c="#f460a4" style="--c:#f460a4" title="Merah muda" aria-label="Merah muda"></button>
+      <button class="chip" data-c="#8a5a3b" style="--c:#8a5a3b" title="Cokelat" aria-label="Cokelat"></button>
+      <button class="chip rainbow" id="rainbowChip" title="Pelangi 🌈" aria-label="Pelangi"></button>
+      <label class="chip custom" id="customChip" title="Warna bebas">
+        <input type="color" id="pick" value="#ff4d3d" aria-label="Pilih warna bebas">
+        <span id="customDot"></span>
+      </label>
+    </div>
+  </div>
+
+  <p class="hint" id="modeHint">Kuas — goresan padat &amp; tegas</p>
+</aside>
+
+<button class="fab" id="fab" title="Buka peralatan" aria-label="Buka peralatan">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-.9 2-2 0-1.5-1.5-2-1.5-3s1-2 2.5-2H17a4.5 4.5 0 0 0 4.5-4.5C21.5 5.5 17 3 12 3Z"/><circle cx="7.5" cy="11" r=".6"/><circle cx="10.5" cy="7.5" r=".6"/><circle cx="15" cy="7.5" r=".6"/></svg>
+</button>
+
+<div class="welcome" id="welcome">
+  <h2>Ayo corat‑coret! ✏️</h2>
+  <p>Goreskan jari, stylus, atau mouse — timpa warna dengan <b>Spidol</b> agar membaur</p>
+</div>
+
+<div id="ring"></div>
+<div id="toast" role="status"></div>
+
+<div class="kbd-hint">
+  <span><kbd>B</kbd> kuas</span><span><kbd>M</kbd> spidol</span><span><kbd>E</kbd> hapus</span>
+  <span><kbd>[</kbd><kbd>]</kbd> ukuran</span><span><kbd>Ctrl</kbd>+<kbd>Z</kbd> batal</span>
+</div>
+
+<script>
+(() => {
+  const cv = document.getElementById('board');
+  const ctx = cv.getContext('2d');
+  const board = document.createElement('canvas');           // lapisan gambar permanen
+  const bctx  = board.getContext('2d');
+  const live  = document.createElement('canvas');           // lapisan goresan aktif
+  const lctx  = live.getContext('2d');
+
+  const $ = id => document.getElementById(id);
+  const ring=$('ring'), toastEl=$('toast'), modeHint=$('modeHint'),
+        sizeEl=$('size'), sizeDot=$('sizeDot'), pick=$('pick'),
+        undoBtn=$('undoBtn'), redoBtn=$('redoBtn');
+
+  let W=0, H=0, DPR=1;
+  let tool='brush', color='#23252f', rainbow=false, size=12;
+  let stroke=null, hueDrift=0;
+  let history=[], redoStack=[];
+
+  /* ---------- ukuran kanvas (tajam di layar retina) ---------- */
+  function resize(){
+    const oldW=W, oldH=H;
+    let old=null;
+    if(board.width){ old=document.createElement('canvas'); old.width=board.width; old.height=board.height;
+      old.getContext('2d').drawImage(board,0,0); }
+    DPR=Math.min(window.devicePixelRatio||1,2); W=innerWidth; H=innerHeight;
+    for(const c of [cv,board,live]){ c.width=Math.round(W*DPR); c.height=Math.round(H*DPR); }
+    cv.style.width=W+'px'; cv.style.height=H+'px';
+    for(const c of [ctx,bctx,lctx]){ c.setTransform(DPR,0,0,DPR,0,0); c.lineCap='round'; c.lineJoin='round'; }
+    if(old) bctx.drawImage(old,0,0,old.width/DPR,old.height/DPR);
+    composite();
+  }
+
+  /* ---------- komposisi tampilan ---------- */
+  const alphaFor  = () => tool==='marker' ? 0.55 : 1;
+  const blendFor  = () => tool==='marker' ? 'multiply' : 'source-over';
+  function composite(){
+    ctx.clearRect(0,0,W,H);
+    ctx.drawImage(board,0,0,W,H);
+    if(stroke && !stroke.erase){
+      ctx.save();
+      ctx.globalAlpha=alphaFor();
+      ctx.globalCompositeOperation=blendFor();
+      ctx.drawImage(live,0,0,W,H);
+      ctx.restore();
+    }
+  }
+  function commitLive(){
+    bctx.save();
+    bctx.globalAlpha=alphaFor();
+    bctx.globalCompositeOperation=blendFor();
+    bctx.drawImage(live,0,0,W,H);
+    bctx.restore();
+    lctx.clearRect(0,0,W,H);
+  }
+
+  /* ---------- gambar ulang path spidol (agar baur rata, tanpa belang) ---------- */
+  function redrawLive(){
+    lctx.clearRect(0,0,W,H);
+    const pts=stroke.points; if(pts.length<1) return;
+    lctx.strokeStyle=color; lctx.lineWidth=size*1.5;
+    lctx.beginPath(); lctx.moveTo(pts[0].x,pts[0].y);
+    for(let i=1;i<pts.length-1;i++){
+      const mx=(pts[i].x+pts[i+1].x)/2, my=(pts[i].y+pts[i+1].y)/2;
+      lctx.quadraticCurveTo(pts[i].x,pts[i].y,mx,my);
+    }
+    lctx.lineTo(pts[pts.length-1].x,pts[pts.length-1].y);
+    lctx.stroke();
+  }
+
+  function eraseSeg(a,b){
+    bctx.save();
+    bctx.globalCompositeOperation='destination-out';
+    bctx.lineWidth=size*1.8;
+    bctx.beginPath();
+    bctx.moveTo(a.x,a.y);
+    bctx.lineTo(b.x+(a.x===b.x?.01:0), b.y+(a.y===b.y?.01:0));
+    bctx.stroke();
+    bctx.restore();
+  }
+
+  /* ---------- riwayat (undo/redo) ---------- */
+  const snap=()=>board.toDataURL('image/png');
+  function pushHistory(){ history.push(snap()); if(history.length>25)history.shift(); redoStack.length=0; histUI(); }
+  function histUI(){ undoBtn.disabled=!history.length; redoBtn.disabled=!redoStack.length; }
+  function restore(url){
+    const im=new Image();
+    im.onload=()=>{ bctx.save(); bctx.setTransform(1,0,0,1,0,0);
+      bctx.clearRect(0,0,board.width,board.height); bctx.restore();
+      bctx.drawImage(im,0,0,W,H); composite(); };
+    im.src=url;
+  }
+  function undo(){ if(!history.length||stroke)return; redoStack.push(snap()); restore(history.pop()); histUI(); }
+  function redoFn(){ if(!redoStack.length||stroke)return; history.push(snap()); restore(redoStack.pop()); histUI(); }
+  undoBtn.onclick=undo; redoBtn.onclick=redoFn;
+
+  /* ---------- input pointer: jari, stylus, mouse ---------- */
+  const pt=e=>({x:e.clientX,y:e.clientY});
+
+  cv.addEventListener('pointerdown',e=>{
+    if(stroke) return;                                  // abaikan jari kedua (palm rejection sederhana)
+    if(e.pointerType==='mouse' && e.button!==0) return;
+    $('welcome').classList.add('gone');
+    try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+    pushHistory();
+    const p=pt(e);
+    if(tool==='eraser'){ stroke={erase:true,last:p}; eraseSeg(p,p); composite(); return; }
+    hueDrift=Math.random()*360;
+    stroke={points:[p],hue:hueDrift};
+    lctx.clearRect(0,0,W,H);
+    if(tool==='brush'){
+      lctx.strokeStyle=rainbow?`hsl(${hueDrift} 90% 55%)`:color;
+      lctx.lineWidth=size;
+      lctx.beginPath(); lctx.moveTo(p.x,p.y); lctx.lineTo(p.x+.01,p.y); lctx.stroke();
+    } else redrawLive();
+    composite();
+  },{passive:false});
+
+  cv.addEventListener('pointermove',e=>{
+    if(e.pointerType!=='touch') moveRing(e);
+    if(!stroke) return;
+    e.preventDefault();
+    const p=pt(e);
+    if(stroke.erase){ eraseSeg(stroke.last,p); stroke.last=p; composite(); return; }
+    const pts=stroke.points, last=pts[pts.length-1];
+    const d=Math.hypot(p.x-last.x,p.y-last.y);
+    if(d<0.7) return;
+    pts.push(p);
+    if(tool==='marker'){ redrawLive(); }
+    else{
+      stroke.hue=(stroke.hue+d*.8)%360;
+      let w=size;
+      if(e.pointerType==='pen' && e.pressure>0) w=size*(0.35+e.pressure*1.5);   // sensitif tekanan stylus
+      lctx.strokeStyle=rainbow?`hsl(${stroke.hue} 90% 55%)`:color;
+      lctx.lineWidth=w;
+      lctx.beginPath(); lctx.moveTo(last.x,last.y); lctx.lineTo(p.x,p.y); lctx.stroke();
+    }
+    if(pts.length>1800){                                  // goresan sangat panjang: kunci sebagian
+      commitLive();
+      stroke.points=[pts[pts.length-1]];
+      if(tool==='marker') redrawLive();
+      else { lctx.beginPath(); lctx.moveTo(pts[pts.length-1].x,pts[pts.length-1].y); }
+    }
+    composite();
+  },{passive:false});
+
+  const endStroke=e=>{
+    if(!stroke) return;
+    if(!stroke.erase) commitLive();
+    stroke=null; composite(); histUI();
+  };
+  cv.addEventListener('pointerup',endStroke);
+  cv.addEventListener('pointercancel',endStroke);
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('dblclick',e=>e.preventDefault());
+  document.addEventListener('gesturestart',e=>e.preventDefault());
+
+  /* ---------- cincin kursor (mouse/stylus) ---------- */
+  function moveRing(e){
+    const d = tool==='eraser'? size*1.8 : tool==='marker'? size*1.5 : size;
+    ring.style.width=ring.style.height=Math.max(8,d)+'px';
+    ring.style.borderColor = tool==='eraser' ? '#8b8fa3' : (rainbow?`hsl(${hueDrift} 90% 55%)`:color);
+    ring.style.borderStyle = tool==='eraser' ? 'dashed' : 'solid';
+    ring.style.transform=`translate(${e.clientX-d/2}px,${e.clientY-d/2}px)`;
+    ring.style.opacity=1;
+  }
+  cv.addEventListener('pointerleave',()=>{ if(!stroke) ring.style.opacity=0; });
+
+  /* ---------- alat ---------- */
+  const hints={brush:'Kuas — goresan padat & tegas',
+               marker:'Spidol — timpa warna lain agar membaur ✦',
+               eraser:'Penghapus — angkat warna dari kanvas'};
+  function setTool(t){
+    tool=t;
+    document.querySelectorAll('.tool').forEach(b=>{
+      const on=b.dataset.tool===t;
+      b.classList.toggle('on',on); b.setAttribute('aria-pressed',on);
+    });
+    modeHint.textContent=hints[t];
+    ring.style.opacity=0;
+  }
+  document.querySelectorAll('.tool').forEach(b=>b.onclick=()=>setTool(b.dataset.tool));
+
+  /* ---------- warna ---------- */
+  const chips=[...document.querySelectorAll('.chip')];
+  function applyColor(c,{rb=false,custom=false}={}){
+    color=c; rainbow=rb;
+    chips.forEach(ch=>ch.classList.remove('sel'));
+    if(rb) $('rainbowChip').classList.add('sel');
+    else if(custom) $('customChip').classList.add('sel');
+    else{
+      const m=document.querySelector(`.chip[data-c="${c}"]`);
+      if(m) m.classList.add('sel');
+      else $('customChip').classList.add('sel');
+    }
+    document.documentElement.style.setProperty('--accent', rb?'#ff5fa2':c);
+    if(custom) $('customDot').style.background=c;
+    renderSize();
+  }
+  document.querySelectorAll('.chip[data-c]').forEach(ch=>
+    ch.onclick=()=>applyColor(ch.dataset.c));
+  $('rainbowChip').onclick=()=>applyColor(color,{rb:true});
+  pick.addEventListener('input',()=>applyColor(pick.value,{custom:true}));
+
+  /* ---------- ukuran ---------- */
+  function renderSize(){
+    const d=Math.min(34,size);
+    sizeDot.style.width=sizeDot.style.height=d+'px';
+    sizeDot.style.background=rainbow
+      ?'conic-gradient(#ff4d3d,#ffc61a,#35b55c,#2e9bff,#7a3ff2,#ff4d3d)'
+      :color;
+    const p=(size-2)/58*100;
+    sizeEl.style.background=`linear-gradient(90deg,var(--accent) ${p}%,#3a3e52 ${p}%)`;
+  }
+  sizeEl.addEventListener('input',()=>{ size=+sizeEl.value; renderSize(); });
+
+  /* ---------- bersihkan (konfirmasi 2 ketuk) ---------- */
+  const clearBtn=$('clearBtn'), clearLbl=$('clearLbl'), clearIco=$('clearIco');
+  let armed=false, armTimer=null;
+  function disarm(){ armed=false; clearBtn.classList.remove('armed');
+    clearLbl.style.display='none'; clearIco.style.display=''; }
+  clearBtn.onclick=()=>{
+    if(!armed){
+      armed=true; clearBtn.classList.add('armed');
+      clearIco.style.display='none'; clearLbl.style.display='';
+      armTimer=setTimeout(disarm,2600); return;
+    }
+    clearTimeout(armTimer); disarm();
+    pushHistory();
+    bctx.clearRect(0,0,W,H); composite();
+    toast('Kanvas bersih ✨');
+  };
+
+  /* ---------- simpan PNG ---------- */
+  $('saveBtn').onclick=()=>{
+    const t=document.createElement('canvas');
+    t.width=board.width; t.height=board.height;
+    const c=t.getContext('2d');
+    c.fillStyle='#ffffff'; c.fillRect(0,0,t.width,t.height);
+    c.drawImage(board,0,0);
+    t.toBlob(b=>{
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(b);
+      a.download=`corat-coret-${new Date().toISOString().slice(0,10)}.png`;
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    },'image/png');
+    toast('Gambar tersimpan ✨');
+  };
+
+  /* ---------- dock & toast ---------- */
+  $('dockHide').onclick=()=>{ $('dock').classList.add('hidden'); $('fab').classList.add('show'); };
+  $('fab').onclick=()=>{ $('dock').classList.remove('hidden'); $('fab').classList.remove('show'); };
+
+  let toastT=null;
+  function toast(msg){
+    toastEl.textContent=msg; toastEl.classList.add('show');
+    clearTimeout(toastT); toastT=setTimeout(()=>toastEl.classList.remove('show'),1900);
+  }
+
+  /* ---------- pintasan keyboard ---------- */
+  addEventListener('keydown',e=>{
+    const k=e.key.toLowerCase();
+    if(e.ctrlKey||e.metaKey){
+      if(k==='z'){ e.preventDefault(); e.shiftKey?redoFn():undo(); }
+      else if(k==='y'){ e.preventDefault(); redoFn(); }
+      else if(k==='s'){ e.preventDefault(); $('saveBtn').click(); }
+      return;
+    }
+    if(k==='b') setTool('brush');
+    else if(k==='m') setTool('marker');
+    else if(k==='e'||k==='x') setTool('eraser');
+    else if(k==='['){ size=Math.max(2,size-2); sizeEl.value=size; renderSize(); }
+    else if(k===']'){ size=Math.min(60,size+2); sizeEl.value=size; renderSize(); }
+  });
+
+  /* ---------- mulai ---------- */
+  addEventListener('resize',resize);
+  resize();
+  applyColor('#23252f');
+  renderSize(); histUI();
+})();
+</script>
+</body>
+</html>
